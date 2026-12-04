@@ -15,6 +15,7 @@ let chartPesoAttualePieInstance = null;
 let popupChartInstance = null;
 let popupEtfId = null;
 let chartPerformanceEtfInstance = null;
+let chartPerformancePortafoglioInstance = null;
 
 // ---------- Configurazione ETF: salva / modifica / elimina ----------
 
@@ -373,6 +374,7 @@ function renderizzaPerformanceETF() {
         });
         if (precedente && dati[precedente]) select.value = precedente;
     }
+    renderizzaGraficoPerformancePortafoglio(dati);
     renderizzaGraficoPerformanceETF(select ? select.value : null, dati);
     renderizzaGraficoTortaGeoEtf(select ? select.value : null);
 }
@@ -440,6 +442,32 @@ function renderizzaGraficoTortaGeoEtf(etfId) {
     });
 }
 
+function aggiornaFiltroPortafoglio() {
+    renderizzaGraficoPerformancePortafoglio(datiPerformancePerETF());
+}
+
+function filtraPuntiPerPeriodo(punti, periodo) {
+    if (!periodo || periodo === 'all' || !punti || punti.length === 0) return punti;
+    const ultimaData = new Date(punti[punti.length - 1].data);
+    if (isNaN(ultimaData.getTime())) return punti;
+    let soglia;
+    if (periodo === '3m') {
+        soglia = new Date(ultimaData);
+        soglia.setMonth(soglia.getMonth() - 3);
+    } else if (periodo === '6m') {
+        soglia = new Date(ultimaData);
+        soglia.setMonth(soglia.getMonth() - 6);
+    } else if (periodo === '1y') {
+        soglia = new Date(ultimaData);
+        soglia.setFullYear(soglia.getFullYear() - 1);
+    } else if (periodo === 'ytd') {
+        soglia = new Date(ultimaData.getFullYear(), 0, 1);
+    } else {
+        return punti;
+    }
+    return punti.filter(p => new Date(p.data) >= soglia);
+}
+
 function renderizzaGraficoPerformanceETF(etfId, dati) {
     const canvas = document.getElementById('chartPerformanceEtf');
     if (!canvas) return;
@@ -448,7 +476,9 @@ function renderizzaGraficoPerformanceETF(etfId, dati) {
     chartPerformanceEtfInstance = null;
 
     const d = (etfId && dati[etfId]) ? dati[etfId] : null;
-    if (!d || d.serie.length === 0) {
+    const periodo = document.getElementById('filtro-periodo-etf')?.value || 'all';
+    const serieFiltrata = d ? filtraPuntiPerPeriodo(d.serie, periodo) : [];
+    if (!d || serieFiltrata.length === 0) {
         chartPerformanceEtfInstance = new Chart(ctx, {
             type: 'line',
             data: { labels: ['Inserisci almeno una misurazione nella pagina 5 (ETF - Inserimenti)'], datasets: [{ label: 'Dati insufficienti', data: [0] }] },
@@ -457,12 +487,74 @@ function renderizzaGraficoPerformanceETF(etfId, dati) {
         return;
     }
 
-    const labels = d.serie.map(p => p.data);
-    const valori = d.serie.map(p => p.valore);
-    const versati = d.serie.map(p => p.versato);
-    const rendimenti = d.serie.map(p => p.valore !== null ? p.valore - p.versato : null);
+    const labels = serieFiltrata.map(p => p.data);
+    const valori = serieFiltrata.map(p => p.valore);
+    const versati = serieFiltrata.map(p => p.versato);
+    const rendimenti = serieFiltrata.map(p => p.valore !== null ? p.valore - p.versato : null);
 
     chartPerformanceEtfInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'Valore di mercato (€)', data: valori, borderColor: '#3b82f6', tension: 0.2, fill: false },
+                { label: 'Capitale versato cumulato (€)', data: versati, borderColor: '#f59e0b', tension: 0.2, fill: false },
+                { label: 'Rendimento (€)', data: rendimenti, borderColor: '#10b981', tension: 0.2, fill: false }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, ...ZOOM_PAN_OPTIONS }
+    });
+}
+
+function renderizzaGraficoPerformancePortafoglio(dati) {
+    const canvas = document.getElementById('chartPerformancePortafoglio');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (chartPerformancePortafoglioInstance) chartPerformancePortafoglioInstance.destroy();
+    chartPerformancePortafoglioInstance = null;
+
+    const etfIds = Object.keys(dati || {});
+    const primaSerie = etfIds.length > 0 ? dati[etfIds[0]].serie : [];
+    if (etfIds.length === 0 || primaSerie.length === 0) {
+        chartPerformancePortafoglioInstance = new Chart(ctx, {
+            type: 'line',
+            data: { labels: ['Inserisci almeno una misurazione nella pagina 5 (ETF - Inserimenti)'], datasets: [{ label: 'Dati insufficienti', data: [0] }] },
+            options: { responsive: true, maintainAspectRatio: false, ...ZOOM_PAN_OPTIONS }
+        });
+        return;
+    }
+
+    const puntiAggregati = [];
+    for (let i = 0; i < primaSerie.length; i++) {
+        let sommaValore = 0;
+        let haValore = false;
+        let sommaVersato = 0;
+        etfIds.forEach(id => {
+            const punto = dati[id].serie[i];
+            if (!punto) return;
+            if (punto.valore !== null && !isNaN(punto.valore)) {
+                sommaValore += punto.valore;
+                haValore = true;
+            }
+            sommaVersato += punto.versato || 0;
+        });
+        const val = haValore ? sommaValore : null;
+        puntiAggregati.push({
+            data: primaSerie[i].data,
+            valore: val,
+            versato: sommaVersato,
+            rendimento: val !== null ? val - sommaVersato : null
+        });
+    }
+
+    const periodo = document.getElementById('filtro-periodo-portafoglio')?.value || 'all';
+    const serieFiltrata = filtraPuntiPerPeriodo(puntiAggregati, periodo);
+    const labels = serieFiltrata.map(p => p.data);
+    const valori = serieFiltrata.map(p => p.valore);
+    const versati = serieFiltrata.map(p => p.versato);
+    const rendimenti = serieFiltrata.map(p => p.rendimento);
+
+    chartPerformancePortafoglioInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels: labels,

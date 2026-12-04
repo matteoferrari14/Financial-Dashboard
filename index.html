@@ -387,6 +387,24 @@
         </div>
         
         <div class="card">
+            <div class="flex-between" style="flex-wrap: wrap; gap: 10px;">
+                <h2>Andamento Portafoglio Complessivo — Rendimento al netto del PAC</h2>
+                <div>
+                    <label for="filtro-periodo-portafoglio" style="margin-right: 6px;">Periodo</label>
+                    <select id="filtro-periodo-portafoglio" onchange="aggiornaFiltroPortafoglio()" style="width: auto; display: inline-block;">
+                        <option value="all">Tutto lo storico</option>
+                        <option value="3m">Ultimi 3 mesi</option>
+                        <option value="6m">Ultimi 6 mesi</option>
+                        <option value="1y">Ultimo anno</option>
+                        <option value="ytd">Da inizio anno (YTD)</option>
+                    </select>
+                </div>
+            </div>
+            <p class="text-muted" style="font-size:0.8rem;">Andamento aggregato di tutti gli ETF nel tempo: valore di mercato totale, capitale versato cumulato e rendimento complessivo (€).</p>
+            <div class="chart-container"><canvas id="chartPerformancePortafoglio"></canvas></div>
+        </div>
+
+        <div class="card">
             <h2>Performance ETF — Rendimento al netto del PAC</h2>
             <p class="text-muted" style="font-size:0.8rem;">Il <strong>Rendimento (€)</strong> è la <strong>Performance</strong> inserita nella pagina 5 (segno + guadagno, segno - perdita). Il capitale versato è <strong>ricavato</strong> come Valore − Performance: così si scorpora automaticamente l'effetto del piano di accumulo. Il <strong>Rendimento (%)</strong> è rapportato al capitale versato.</p>
             <div style="overflow-x: auto;">
@@ -407,6 +425,14 @@
                 <div>
                     <label>ETF da visualizzare</label>
                     <select id="select-etf-performance" onchange="selezionaEtfPerformance()"></select>
+                    <label for="filtro-periodo-etf" style="margin-top: 10px; display: block;">Periodo</label>
+                    <select id="filtro-periodo-etf" onchange="selezionaEtfPerformance()">
+                        <option value="all">Tutto lo storico</option>
+                        <option value="3m">Ultimi 3 mesi</option>
+                        <option value="6m">Ultimi 6 mesi</option>
+                        <option value="1y">Ultimo anno</option>
+                        <option value="ytd">Da inizio anno (YTD)</option>
+                    </select>
                     <p class="text-muted" style="font-size:0.75rem; margin-top:8px;">La selezione aggiorna entrambi i grafici: andamento nel tempo e allocazione geografica dell'ETF scelto.</p>
                 </div>
                 <div class="chart-container"><canvas id="chartPerformanceEtf"></canvas></div>
